@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SolScope — Solana Token Due-Diligence Agent</title>
+<meta name="description" content="AI due-diligence agent for Solana tokens. Live CoinGecko market data + on-chain Solana verification. No mock data.">
+<style>
+:root{--bg:#0a0e14;--card:#111827;--card2:#0f172a;--line:#1f2937;--txt:#e5e7eb;--mut:#9ca3af;--acc:#9945ff;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--blue:#3b82f6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+.wrap{max-width:960px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:8px}
+.logo{font-size:28px;font-weight:800;letter-spacing:-.5px}
+.logo span{color:var(--acc)}
+.sub{color:var(--mut);max-width:620px;margin-bottom:20px}
+.badge{display:inline-block;background:#1e293b;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--mut)}
+.badge b{color:var(--green)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}
+.search{display:flex;gap:10px;flex-wrap:wrap}
+.search input{flex:1;min-width:240px;background:#0b1220;border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:13px 14px;font-size:16px;outline:none}
+.search input:focus{border-color:var(--acc)}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:13px 22px;font-size:16px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt);font-weight:600;padding:8px 14px;font-size:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips button{padding:6px 12px;font-size:13px}
+.hint{font-size:13px;color:var(--mut);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat .l{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.stat .v{font-size:20px;font-weight:800;margin-top:4px}
+.stat .s{font-size:12px;color:var(--mut)}
+.up{color:var(--green)}.down{color:var(--red)}
+.score-row{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.dial{width:132px;height:132px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;border:8px solid var(--green);font-weight:800}
+.dial .n{font-size:36px;line-height:1}
+.dial .t{font-size:11px;color:var(--mut);font-weight:600}
+.verdict{font-size:22px;font-weight:800}
+.verdict small{display:block;font-size:14px;color:var(--mut);font-weight:500;margin-top:4px}
+.bar-row{display:grid;grid-template-columns:150px 1fr 44px;gap:10px;align-items:center;margin:10px 0;font-size:14px}
+.bar{height:10px;background:#1f2937;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.flags li{margin:6px 0 6px 18px;font-size:14px}
+.flags .bad{color:#fca5a5}.flags .good{color:#86efac}.flags .warn{color:#fcd34d}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-size:12px;text-transform:uppercase}
+.src{font-size:12px;color:var(--mut);margin-top:10px}
+.src a{color:var(--blue)}
+.err{background:#450a0a;border:1px solid #7f1d1d;border-radius:12px;padding:14px;margin:16px 0}
+.hidden{display:none}
+footer{color:var(--mut);font-size:12px;margin-top:28px;text-align:center}
+code{background:#1f2937;padding:2px 6px;border-radius:6px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <div class="logo">SolScope <span>· Due-Diligence Agent</span></div>
+    <p class="sub">Ask about any Solana token. The agent pulls <b>live</b> market data from CoinGecko and verifies the mint <b>on-chain</b> via Solana RPC, then scores it across 6 risk dimensions — no mock data, every number is sourced.</p>
+  </div>
+  <span class="badge">● <b>LIVE</b> CoinGecko API · Solana RPC</span>
+</header>
+
+<div class="card">
+  <div class="search">
+    <input id="q" placeholder="Token name, symbol, CoinGecko ID, or Solana contract address…" value="bonk">
+    <button id="go" onclick="run()">Run due diligence</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <p class="hint">Examples: <code>solana</code> · <code>bonk</code> · <code>jupiter</code> · <code>raydium</code> · <code>dogwifhat</code> — or paste a Solana mint address (44-char base58). Free CoinGecko tier: ~10–30 calls/min, so wait a few seconds between runs.</p>
+</div>
+
+<div id="err" class="err hidden"></div>
+<div id="loading" class="card hidden">⏳ Fetching live data from CoinGecko + Solana RPC…</div>
+<div id="out" class="hidden">
+
+  <div class="card">
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <img id="img" src="" alt="" style="width:56px;height:56px;border-radius:50%;background:#fff">
+      <div>
+        <div style="font-size:22px;font-weight:800" id="name">—</div>
+        <div style="color:var(--mut)" id="meta">—</div>
+      </div>
+      <div style="margin-left:auto;text-align:right">
+        <div style="font-size:26px;font-weight:800" id="price">—</div>
+        <div id="chg">—</div>
+      </div>
+    </div>
+    <div class="grid" id="stats"></div>
+    <p class="src" id="src1"></p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:12px">Due-Diligence Score</h2>
+    <div class="score-row">
+      <div class="dial" id="dial"><span class="n" id="score">—</span><span class="t">/ 100</span></div>
+      <div>
+        <div class="verdict" id="verdict">—</div>
+        <p style="color:var(--mut);font-size:14px;max-width:520px" id="verdictWhy"></p>
+      </div>
+    </div>
+    <div id="bars" style="margin-top:16px"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:8px">Evidence &amp; Red Flags</h2>
+    <ul class="flags" id="flags"></ul>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:8px">On-Chain Verification (Solana)</h2>
+    <table id="chain"></table>
+    <p class="src">Source: Solana mainnet-beta RPC (<code>api.mainnet-beta.solana.com</code>) — live <code>getTokenSupply</code> / <code>getAccountInfo</code> at run time.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:8px">What the agent checked</h2>
+    <p style="color:var(--mut);font-size:14px">1) CoinGecko <code>/coins/{id}</code> — price, market cap, FDV, volume, ATH/ATL, supply, community. 2) CoinGecko contract endpoint for mint addresses. 3) Solana RPC — mint exists, token supply, decimals. 4) Six scored dimensions below; weights: Liquidity 25%, Market maturity 20%, Volatility 20%, Community 15%, Supply 10%, On-chain 10%.</p>
+    <p class="src" id="src2"></p>
+  </div>
+</div>
+<footer>SolScope · Long Tail Hackathon (Superteam × CoinGecko) · AI Agents track · Data: CoinGecko API + Solana RPC · Not financial advice — do your own research.</footer>
+</div>
+
+<script>
+const CG="https://api.coingecko.com/api/v3";
+const RPC="https://api.mainnet-beta.solana.com";
+const EXAMPLES=[["Solana","solana"],["BONK","bonk"],["Jupiter","jupiter"],["Raydium","raydium"],["dogwifhat","dogwifhat"],["Pyth","pyth-network"]];
+const chips=document.getElementById("chips");
+EXAMPLES.forEach(([label,id])=>{const b=document.createElement("button");b.className="ghost";b.textContent=label;b.onclick=()=>{document.getElementById("q").value=id;run()};chips.appendChild(b)});
+document.getElementById("q").addEventListener("keydown",e=>{if(e.key==="Enter")run()});
+const isMint=s=>/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s.trim());
+const fmt$=n=>n==null?"—":n>=1e9?"$"+(n/1e9).toFixed(2)+"B":n>=1e6?"$"+(n/1e6).toFixed(2)+"M":n>=1e3?"$"+(n/1e3).toFixed(2)+"K":"$"+Number(n).toFixed(n<1?6:2);
+const fmtN=n=>n==null?"—":n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(Math.round(n));
+const pct=n=>n==null?"—":(n>0?"+":"")+n.toFixed(2)+"%";
+function showErr(m){const e=document.getElementById("err");e.textContent=m;e.classList.remove("hidden")}
+async function cg(path){const r=await fetch(CG+path);if(r.status===429)throw new Error("CoinGecko rate limit (free tier ~10–30/min). Wait 30s and retry.");if(!r.ok)throw new Error("CoinGecko error "+r.status+" — token not found? Check the ID / address.");return r.json()}
+async function rpc(method,params){const r=await fetch(RPC,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});const j=await r.json();if(j.error)throw new Error(j.error.message);return j.result}
+async function run(){
+  const q=document.getElementById("q").value.trim();if(!q)return;
+  document.getElementById("err").classList.add("hidden");document.getElementById("out").classList.add("hidden");
+  const ld=document.getElementById("loading");ld.classList.remove("hidden");
+  document.getElementById("go").disabled=true;
+  try{
+    let coin, mint=q;
+    if(isMint(q)){
+      coin=await cg(`/coins/solana/contract/${q}`);
+      mint=q;
+    }else{
+      // resolve symbol/name -> id via search, fall back to using q as id
+      let id=q.toLowerCase();
+      try{const s=await cg(`/search?query=${encodeURIComponent(q)}`);const hit=(s.coins||[]).find(c=>c.symbol.toLowerCase()===q.toLowerCase()||c.id===id)||(s.coins||[])[0];if(hit)id=hit.id;}catch(e){}
+      coin=await cg(`/coins/${id}?localization=false&tickers=false&market_data=true&community_data=true&developer_data=true`);
+      mint=(coin.detail_platforms&&coin.detail_platforms.solana&&coin.detail_platforms.solana.contract_address)||(coin.platforms&&coin.platforms.solana)||"";
+    }
+    const md=coin.market_data||{}, cd=coin.community_data||{}, dd=coin.developer_data||{};
+    // On-chain verification (best effort — if no mint, mark unverified rather than failing)
+    let chain={exists:null,supply:null,decimals:null,err:null};
+    if(mint&&isMint(mint)){
+      try{const sup=await rpc("getTokenSupply",[mint]);chain.supply=sup.value.uiAmount;chain.decimals=sup.value.decimals;chain.exists=true;}
+      catch(e){chain.err=e.message;chain.exists=false;}
+    }
+    render(coin,md,cd,dd,chain,mint);
+  }catch(e){showErr("❌ "+e.message)}
+  finally{ld.classList.add("hidden");document.getElementById("go").disabled=false;}
+}
+function score(md,cd,chain,coin){
+  const out={};
+  const vol=md.total_volume?.usd||0, mcap=md.market_cap?.usd||0, fdv=md.fully_diluted_valuation?.usd||0;
+  const ratio=mcap?vol/mcap:0;
+  out["Liquidity"]=Math.max(0,Math.min(100,ratio*800)); // vol/mcap 12.5%+ = 100; 2% = 16 (thin)
+  const rank=md.market_cap_rank||9999;
+  out["Market maturity"]=rank<=10?95:rank<=50?85:rank<=200?70:rank<=500?55:rank<=1000?40:20;
+  const d24=Math.abs(md.price_change_percentage_24h||0), d7=Math.abs(md.price_change_percentage_7d||0);
+  const draw=Math.abs(md.ath_change_percentage?.usd||md.ath_change_percentage||0);
+  out["Volatility"]=Math.max(0,Math.min(100,100-d24*2-d7*0.8-draw*0.15));
+  const tw=cd.twitter_followers||0;
+  out["Community"]=tw>=500000?95:tw>=100000?85:tw>=10000?70:tw>=1000?50:tw>0?30:10;
+  const circ=md.circulating_supply||0, tot=md.total_supply||0;
+  const circRatio=tot?circ/tot:1, fdvRatio=mcap&&fdv?fdv/mcap:1;
+  out["Supply"]=Math.max(0,Math.min(100,(circRatio>=0.8?90:circRatio>=0.5?70:circRatio>=0.2?45:20)-(fdvRatio>3?25:fdvRatio>2?12:0)));
+  out["On-chain"]=chain.exists===true?95:chain.exists===false?15:50;
+  const w={"Liquidity":.25,"Market maturity":.2,"Volatility":.2,"Community":.15,"Supply":.1,"On-chain":.1};
+  let total=0;for(const k in out)total+=out[k]*w[k];
+  return {dims:out,total:Math.round(total)};
+}
+function render(coin,md,cd,dd,chain,mint){
+  document.getElementById("out").classList.remove("hidden");
+  document.getElementById("img").src=coin.image?.large||coin.image?.small||"";
+  document.getElementById("name").textContent=`${coin.name} (${(coin.symbol||"").toUpperCase()})`;
+  document.getElementById("meta").textContent=`Rank #${md.market_cap_rank||"—"} · CoinGecko ID: ${coin.id} · ${mint?"Solana mint: "+mint.slice(0,8)+"…"+mint.slice(-4):"No Solana mint listed"}`;
+  document.getElementById("price").textContent=md.current_price?.usd!=null?"$"+md.current_price.usd.toLocaleString(undefined,{maximumFractionDigits:md.current_price.usd<1?6:2}):"—";
+  const c24=md.price_change_percentage_24h;
+  document.getElementById("chg").innerHTML=`24h <span class="${c24>=0?"up":"down"}">${pct(c24)}</span> · 7d <span class="${(md.price_change_percentage_7d||0)>=0?"up":"down"}">${pct(md.price_change_percentage_7d)}</span>`;
+  const stats=[
+    ["Market cap",fmt$(md.market_cap?.usd),`FDV ${fmt$(md.fully_diluted_valuation?.usd)}`],
+    ["24h volume",fmt$(md.total_volume?.usd),`Vol/MCap ${md.market_cap?.usd?(md.total_volume.usd/md.market_cap.usd*100).toFixed(1)+"%":"—"}`],
+    ["ATH",md.ath?.usd!=null?"$"+md.ath.usd:"—",`${pct(md.ath_change_percentage?.usd)} from ATH`],
+    ["Circulating",fmtN(md.circulating_supply),`of ${fmtN(md.total_supply)} total`],
+    ["Twitter",fmtN(cd.twitter_followers),`${fmtN(cd.telegram_channel_user_count)} Telegram`],
+    ["Dev activity",dd.forks!=null?`${dd.forks} forks · ${dd.stars} ★`:"—",`Last commit ${dd.last_4_weeks_commit_activity_series? "tracked":"—"}`],
+  ];
+  document.getElementById("stats").innerHTML=stats.map(([l,v,s])=>`<div class="stat"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+  document.getElementById("src1").innerHTML=`Source: CoinGecko <a href="https://www.coingecko.com/en/coins/${coin.id}" target="_blank" rel="noopener">coingecko.com/en/coins/${coin.id}</a> · Last updated ${md.last_updated||"—"} · Live at run time, no cached/mock values.`;
+  const {dims,total}=score(md,cd,chain,coin);
+  document.getElementById("score").textContent=total;
+  const dial=document.getElementById("dial");
+  const col=total>=80?"var(--green)":total>=50?"var(--amber)":"var(--red)";
+  dial.style.borderColor=col;
+  const v=document.getElementById("verdict");
+  let why="";
+  if(total>=80){v.innerHTML=`<span style="color:var(--green)">● PASS — Worth a closer look</span>`;why="Strong liquidity, established market cap and verified on-chain mint. Still do your own research — a high score is not a buy signal.";}
+  else if(total>=50){v.innerHTML=`<span style="color:var(--amber)">● CAUTION — Trade with limits</span>`;why="Mixed signals: some dimensions are strong, others are weak. Size any position small and check the red flags below before proceeding.";}
+  else{v.innerHTML=`<span style="color:var(--red)">● AVOID / HIGH RISK</span>`;why="Multiple weak dimensions — thin liquidity, high volatility or unverified mint. The agent does not recommend proceeding without independent verification.";}
+  document.getElementById("verdictWhy").textContent=why;
+  document.getElementById("bars").innerHTML=Object.entries(dims).map(([k,val])=>`<div class="bar-row"><span>${k}</span><div class="bar"><i style="width:${val}%;background:${val>=70?"var(--green)":val>=45?"var(--amber)":"var(--red)"}"></i></div><b>${Math.round(val)}</b></div>`).join("");
+  const flags=[];
+  const ratio=md.market_cap?.usd?md.total_volume.usd/md.market_cap.usd:0;
+  if(ratio<0.02)flags.push(["bad","⚠ Very thin liquidity: 24h volume is under 2% of market cap — large trades will move the price a lot."]);
+  else if(ratio>=0.1)flags.push(["good","✓ Healthy liquidity: 24h volume is "+(ratio*100).toFixed(1)+"% of market cap."]);
+  if((md.ath_change_percentage?.usd||0)<-90)flags.push(["bad","⚠ Down over 90% from all-time high ($"+md.ath?.usd+") — check why before assuming a rebound."]);
+  if((md.fully_diluted_valuation?.usd||0)>(md.market_cap?.usd||0)*3)flags.push(["warn","⚠ FDV is 3×+ market cap — large future unlocks can dilute holders."]);
+  if((cd.twitter_followers||0)<1000)flags.push(["warn","⚠ Tiny social footprint (<1,000 Twitter followers) — low community signal."]);
+  if(chain.exists===true)flags.push(["good","✓ Mint verified on-chain: Solana RPC returned a live token supply ("+fmtN(chain.supply)+", "+chain.decimals+" decimals)."]);
+  else if(chain.exists===false)flags.push(["bad","⚠ Mint NOT verified on Solana RPC: "+(chain.err||"no mint found")+" — the listed contract may be wrong or the token may not exist on Solana."]);
+  if(!mint)flags.push(["warn","⚠ No Solana contract address listed on CoinGecko for this coin — on-chain check skipped."]);
+  if((md.price_change_percentage_24h||0)<-15)flags.push(["bad","⚠ Sharp 24h drop ("+pct(md.price_change_percentage_24h)+") — high short-term volatility."]);
+  if(flags.length===0)flags.push(["good","✓ No major red flags found in the live data checked."]);
+  document.getElementById("flags").innerHTML=flags.map(([c,t])=>`<li class="${c}">${t}</li>`).join("");
+  document.getElementById("chain").innerHTML=`
+    <tr><th>Mint address</th><td><code>${mint||"—"}</code></td></tr>
+    <tr><th>Exists on Solana</th><td>${chain.exists===true?"Yes — RPC returned supply":chain.exists===false?"No / error":"Not checked (no mint)"}</td></tr>
+    <tr><th>On-chain supply</th><td>${chain.supply!=null?fmtN(chain.supply)+" ("+chain.decimals+" decimals)":"—"}</td></tr>
+    <tr><th>Supply vs CoinGecko</th><td>${chain.supply!=null&&md.circulating_supply?((Math.abs(chain.supply-md.circulating_supply)/md.circulating_supply*100).toFixed(1)+"% difference — close match is a good sign"):"—"}</td></tr>`;
+  document.getElementById("src2").textContent="Run at "+new Date().toLocaleString()+" · CoinGecko API (free tier, no key) + Solana mainnet-beta RPC · All numbers above are live API responses for this run.";
+  window.scrollTo({top:document.getElementById("out").offsetTop-10,behavior:"smooth"});
+}
+run();
+</script>
+</body>
+</html>
